@@ -181,7 +181,7 @@ export class Menu {
     for (const [k, d] of keymapHelp()) { kk.appendChild(el(`<b>${k}</b>`)); kk.appendChild(el(`<span>${d}</span>`)); }
     keys.appendChild(el('<p style="margin-top:10px;color:var(--dim);font-size:15px">Manette : gâchette droite = accélérateur, gauche = frein, stick = direction, X/B = frein à main, LB/RB = rapports, Y = caméra, Select = replacer.</p>'));
     p.appendChild(keys);
-    const back = el('<button class="btn small" style="margin-top:12px">← Retour</button>'); back.onclick = () => fromPause ? this.pause() : this.main(); p.appendChild(back);
+    const back = el('<button class="btn small" style="margin-top:12px">← Retour</button>'); back.onclick = () => fromPause ? this._pausePanel() : this.main(); p.appendChild(back);
     host.style.alignItems = ''; host.appendChild(p);
   }
 
@@ -210,6 +210,10 @@ Tous les noms de marques sont la propriété de leurs détenteurs ; les sponsors
     if (g.netRace) return this.session.togglePause();
     if (g.state === 'paused') return this.resume();
     g.prevState = g.state; g.state = 'paused';
+    this._pausePanel();
+  }
+  _pausePanel() {
+    const g = this.game;
     this._show(this.overlay);
     const o = this.overlay; o.innerHTML = '';
     o.style.background = 'rgba(5,7,10,.62)';

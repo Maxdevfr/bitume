@@ -590,6 +590,12 @@ export class CarVisual {
     if (l.steerParts) { const ang = v.steerAngle * STEER_RATIO; for (const sp of l.steerParts) sp.node.quaternion.copy(sp.base).premultiply(_qs.setFromAxisAngle(sp.axis, ang)); }
   }
 
-  dispose() { this.root.removeFromParent(); this.shadow.removeFromParent(); }
+  dispose() {
+    this.root.removeFromParent(); this.shadow.removeFromParent();
+    // seulement ce qui est propre à cette voiture : le reste est partagé entre voitures du même modèle
+    this.shadow.geometry.dispose();
+    if (this.cluster) { this.cluster.tex.dispose(); this.cluster.mesh.geometry.dispose(); }
+    if (this.mirrorGlass) for (const m of this.mirrorGlass.children) m.geometry.dispose();
+  }
 }
 CarVisual._mergeCache = new Map();

@@ -67,7 +67,7 @@ export class Mirrors {
         const m = new THREE.Mesh(g, this.mat); m.renderOrder = 3; group.add(m);
       }
       group.visible = false;
-      visual.root.add(group);
+      visual.root.add(group); visual.mirrorGlass = group;
     }
     this.cars.clear(); this.cars.set(visual, group);
     return group;

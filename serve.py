@@ -18,6 +18,10 @@ class Peer:
     def __init__(self, sock, host):
         self.sock, self.host, self.id, self.lock = sock, host, 0, threading.Lock()
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)             # Wi-Fi coupé sans prévenir : détecté en ~10 s
+        for name, value in (('TCP_KEEPIDLE', 5), ('TCP_KEEPINTVL', 2), ('TCP_KEEPCNT', 3), ('TCP_USER_TIMEOUT', 10000)):
+            if hasattr(socket, name):
+                sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), value)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDTIMEO, struct.pack('ll', 2, 0))   # un joueur bloqué ne bloque pas les autres
 
     def send(self, data, op=1):

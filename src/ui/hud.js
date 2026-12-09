@@ -39,6 +39,19 @@ export class Hud {
   show(v) { this.root.classList.toggle('hidden', !v); }
 
   /** Grande annonce glissante (dépassement, dernier tour). */
+  /** Pseudos des autres joueurs, posés au-dessus de leur voiture. list : [{ name, x, y, d }] en fractions d'écran. */
+  tags(list) {
+    const box = this.tagBox || (this.tagBox = document.getElementById('tags'));
+    while (box.children.length < list.length) box.appendChild(document.createElement('div'));
+    for (let i = 0; i < box.children.length; i++) {
+      const e = box.children[i], t = list[i];
+      e.style.display = t ? '' : 'none';
+      if (!t) continue;
+      if (e.textContent !== t.name) e.textContent = t.name;
+      e.style.left = (t.x * 100).toFixed(2) + '%'; e.style.top = (t.y * 100).toFixed(2) + '%';
+      e.style.opacity = Math.max(0.35, 1 - t.d / 220).toFixed(2);
+    }
+  }
   banner(title, sub, kind) {
     const b = $('banner');
     b.firstElementChild.textContent = title; b.lastElementChild.textContent = sub;

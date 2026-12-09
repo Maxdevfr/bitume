@@ -440,6 +440,7 @@ export class Game {
       veh.lastImpact *= Math.exp(-dt * 4);
     }
     this.camera.updateMatrixWorld();
+    if (this.netRace) this._nameTags(); else if (this._tagged) { this._tagged = false; this.hud.tags([]); }
 
     // ---- environnement
     this.atmosphere.update(dt, this.camera.position, pl.visual.root.position);
@@ -462,6 +463,20 @@ export class Game {
       this.hud.update(dt, { v: veh, race: { mode: this.mode, laps: this.lapsTotal, player: pl, racers: this.racers }, others, ghost: this.ghostPos, camName: CAM_MODES[this.cameraRig.mode], cluster: !!(pl.visual.cluster && pl.visual.cluster.mesh.visible), wrongWay: wrong });
     }
     inp.endFrame();
+  }
+
+  _nameTags() {
+    const list = [], v = this._tagV || (this._tagV = new THREE.Vector3());
+    this._tagged = true;
+    this.camera.matrixWorldInverse.copy(this.camera.matrixWorld).invert();
+    if (this.state !== 'menu' && !this.photo && !this.netOverlay) for (const r of this.racers) {
+      if (r.isPlayer || !r.human) continue;
+      v.copy(r.visual.root.position); v.y += 1.35;
+      const d = v.distanceTo(this.camera.position);
+      v.project(this.camera);
+      if (d < 220 && v.z < 1 && Math.abs(v.x) < 0.96 && Math.abs(v.y) < 0.9) list.push({ name: r.name, x: (v.x + 1) / 2, y: (1 - v.y) / 2, d });
+    }
+    this.hud.tags(list);
   }
 
   _wrongWay(r) {

@@ -148,8 +148,9 @@ td.n{font-family:Orbitron;font-size:15px}
 .netaddr{margin:2px 0 4px;color:var(--dim);font-size:15px}.netaddr b{display:block;color:#fff;font-size:27px;letter-spacing:.04em;user-select:all;margin:4px 0}.netaddr small{font-size:13px}
 .netlist{margin:8px 0;border-top:1px solid rgba(255,255,255,.12)}.netlist div{display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.12)}.netlist .me b{color:#ffb347}.netlist span{color:var(--dim)}
 .netwait{margin-top:14px;color:var(--dim);font-size:16px;line-height:1.5}
-#netname{background:#141922;color:#fff;border:1px solid rgba(255,255,255,.18);padding:6px 8px;font:inherit;width:190px}
+#netname{user-select:text;-webkit-user-select:text;background:#141922;color:#fff;border:1px solid rgba(255,255,255,.18);padding:6px 8px;font:inherit;width:190px}
 .teams{display:flex;justify-content:center;gap:34px;margin:6px 0 0}.teams div{opacity:.6}.teams .up{opacity:1}.teams b{display:block;font-size:34px}.teams span{color:var(--dim)}.teamnote{margin:2px 0 8px;color:var(--dim);font-size:12px}
+#tags div{position:absolute;transform:translate(-50%,-100%);padding:1px 8px;background:rgba(10,13,18,.72);border-bottom:2px solid #ffb347;color:#fff;font-size:15px;font-weight:700;white-space:nowrap;pointer-events:none}
 #hudAssist{position:absolute;left:24px;bottom:22px;display:flex;gap:8px;align-items:flex-end}
 .chip{font-family:Orbitron;font-size:13px;padding:4px 9px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--dim)}
 .chip.on{color:#fff;background:rgba(255,176,32,.28);border-color:var(--acc2)}
@@ -189,6 +190,7 @@ td.n{font-family:Orbitron;font-size:15px}
   <div id="hudTR"><canvas id="mini" width="380" height="380"></canvas></div>
   <div id="hudG"><canvas id="gauge" width="660" height="660"></canvas><div id="spd">0</div><div id="unit">km/h</div><div id="gear">N</div></div>
   <div id="hudMsg"></div>
+  <div id="tags"></div>
   <div id="banner"><b></b><span></span></div>
   <div id="draft"><span>Aspiration</span><i><s id="draftBar"></s></i></div>
   <div id="wrongway" class="hidden">SENS INTERDIT</div>

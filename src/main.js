@@ -114,6 +114,8 @@ async function boot() {
   const session = game.session = menu.session = new NetSession(game, menu, S);
   game.onPause = () => menu.pause();
   game.onFinish = () => menu.results();
+  // en solo, passer à une autre fenêtre met en pause (en réseau rien ne se fige)
+  addEventListener('blur', () => { if (!game.netRace && !game.photo && !game.autopilot && (game.state === 'racing' || game.state === 'countdown')) menu.pause(); });
 
   // ---- composer
   // Rapport de pixels cible : DPR × échelle du préréglage × résolution dynamique, plafonné de façon ABSOLUE par le préréglage

@@ -95,7 +95,7 @@ export class NetSession {
         this.players.delete(m.id);
         if (m.host) { this.hostId = 0; this.cfg = null; if (this.view !== 'lobby') { this._endRace(); this._toGarage(); } this.view = 'lobby'; }
         else this._removeCar('p' + m.id);
-        if (this.view === 'lobby') this.lobby();
+        if (this.view === 'lobby') this._refresh();
         else if (this.view === 'loading' && this.host) this._maybeGo();
       }
       return;
@@ -104,20 +104,20 @@ export class NetSession {
     switch (m.t) {
       case 'hello':
         this.players.set(from, { name: cleanName(m.name), car: cleanCar(m.car), paint: cleanInt(m.paint, 0, 20, 0) });
-        if (this.view === 'lobby') this.lobby();
+        if (this.view === 'lobby') this._refresh();
         break;
       case 'cfg':
         if (!fromHost) break;
         this.cfg = this._cleanCfg(m); this.cfg.racing = !!m.racing;
         if (this.cfg.track !== g.world.def.id) { this._reload(this.cfg.track); break; }   // le monde se construit au chargement
-        if (this.view === 'lobby') this.lobby();
+        if (this.view === 'lobby') this._refresh();
         break;
       case 'start': if (fromHost) this._prepareRace(m); break;
       case 'ready': if (this.host && this.pending) { this.pending.add(from); this._maybeGo(); } break;
-      case 'go': if (fromHost && this.view === 'loading') this._go(); break;
+      case 'go': if (fromHost && this.view === 'loading' && (m.seq | 0) === this.seq) this._go(); break;
       case 's': if (this.view !== 'lobby' && Array.isArray(m.c)) this._receive(from, m.c); break;
       case 'quit': this._removeCar('p' + from); break;
-      case 'lobby': if (fromHost) { this._endRace(); this._toGarage(); this.lobby(); } break;
+      case 'lobby': if (fromHost) { if (this.cfg) this.cfg.racing = false; if (this.view !== 'lobby') { this._endRace(); this._toGarage(); } this.lobby(); } break;
     }
   }
 
@@ -163,7 +163,6 @@ export class NetSession {
     this.view = 'lobby'; g.state = 'menu'; g.hud.show(false);
     this.players.set(this.id, this._me());
     menu._show(m);
-    const typing = document.activeElement && document.activeElement.id === 'netname';
     m.innerHTML = ''; m.style.alignItems = 'flex-start';
     const wrap = el('<div class="panel netpanel"><h2>Réseau local</h2></div>');
     const row = (label, ctrl) => { const r = el(`<div class="row"><label>${label}</label></div>`); r.appendChild(ctrl); wrap.appendChild(r); };
@@ -172,14 +171,13 @@ export class NetSession {
       wrap.appendChild(el(`<div class="netaddr">${url ? `Sur l’autre ordinateur, ouvrir dans le navigateur :<b>${url.replace(/\/$/, '')}</b><small>même Wi-Fi ou même box · clavier ou manette</small>` : 'Aucun réseau détecté : connecte-toi au Wi-Fi puis reviens ici.'}</div>`));
     }
     const foot = el('<div class="netfoot"></div>');   // toujours visible, même si le panneau défile
-    const list = el('<div class="netlist"></div>');
-    for (const [id, p] of this.players) list.appendChild(el(`<div class="${id === this.id ? 'me' : ''}"><b>${p.name}</b><span>${CARS[p.car].short}${id === this.hostId ? ' · hôte' : ''}</span></div>`));
-    wrap.appendChild(list);
+    wrap.appendChild(el('<div class="netlist"></div>'));
     const name = el('<input type="text" id="netname" maxlength="14" spellcheck="false">');
     name.value = S.netName || '';
-    name.onchange = () => { S.netName = cleanName(name.value); saveSettings(S); this.send({ t: 'hello', ...this._me() }); this.lobby(); };
-    name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); };
+    name.onchange = () => { S.netName = cleanName(name.value); name.value = S.netName; saveSettings(S); this.players.set(this.id, this._me()); this.send({ t: 'hello', ...this._me() }); this._refresh(); };
+    name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); name.blur(); } };
     name.onkeyup = (e) => e.stopPropagation();
+    name.onfocus = () => name.select();   // on remplace son pseudo en tapant
     row('Pseudo', name);
     row('Voiture', select(CAR_LIST.map((c) => [c.id, c.short]), S.car, (v) => { S.car = v; S.paint = 0; saveSettings(S); g.prepare('free'); this.send({ t: 'hello', ...this._me() }); this.lobby(); }));
     const paints = CARS[cleanCar(S.car)].paints;
@@ -194,23 +192,33 @@ export class NetSession {
       row('Niveau des IA', select([[0.4, 'Débutant'], [0.65, 'Confirmé'], [0.85, 'Expert'], [1.0, 'Champion']], this.cfg.difficulty, (v) => set('difficulty', +v)));
       row('Heure', select(TIMES, this.cfg.time, (v) => { set('time', +v); g.atmosphere.setTime(+v); }));
       row('Météo', select(WEATHERS, this.cfg.weather, (v) => { set('weather', v); g.atmosphere.setWeather(v, true); }));
-      const go = el(`<button class="btn primary netgo">Départ${this.players.size < 2 ? '<small>personne d’autre pour l’instant</small>' : ''}</button>`);
+      const go = el('<button class="btn primary netgo">Départ<small></small></button>');
       go.onclick = () => this._launch();
       foot.appendChild(go);
-    } else {
-      const c = this.cfg;
-      wrap.appendChild(el(`<div class="netwait">${!this.hostId ? 'En attente de l’hôte…' : c && c.racing ? 'Course en cours — la prochaine est pour toi.' : `${c ? `${TRACK_LIST.find((t) => t.id === c.track).name} · ${c.laps} tour${c.laps > 1 ? 's' : ''} · ${c.ai} IA<br>` : ''}L’hôte lance le départ.`}</div>`));
-    }
+    } else wrap.appendChild(el('<div class="netwait"></div>'));
     const back = el(`<button class="btn small" style="margin-top:10px">← ${this.host ? 'Fermer la partie' : 'Quitter'}</button>`);
     back.onclick = () => this.leave();
     foot.appendChild(back);
     wrap.appendChild(foot);
     m.appendChild(wrap);
-    if (typing) name.focus();
+    this._refresh();
+  }
+
+  /** Met à jour ce qui change au salon sans reconstruire le panneau (pseudo en cours de saisie, liste ouverte). */
+  _refresh() {
+    const wrap = this.menu.menu.querySelector('.netpanel');
+    if (!wrap) return this.lobby();
+    wrap.querySelector('.netlist').innerHTML = [...this.players].map(([id, p]) => `<div class="${id === this.id ? 'me' : ''}"><b>${p.name}</b><span>${CARS[p.car].short}${id === this.hostId ? ' · hôte' : ''}</span></div>`).join('');
+    const go = wrap.querySelector('.netgo small');
+    if (go) go.textContent = this.players.size < 2 ? 'personne d’autre pour l’instant' : `${this.players.size} joueurs`;
+    const wait = wrap.querySelector('.netwait'), c = this.cfg;
+    if (wait) wait.innerHTML = !this.hostId ? 'En attente de l’hôte…' : c && c.racing ? 'Course en cours — la prochaine est pour toi.' : `${c ? `${TRACK_LIST.find((t) => t.id === c.track).name} · ${c.laps} tour${c.laps > 1 ? 's' : ''} · ${c.ai} IA<br>` : ''}L’hôte lance le départ.`;
   }
 
   // ---- départ --------------------------------------------------------------------------------------------------
   _launch() {
+    if (this.view !== 'lobby' || !this.host) return;
+    this.seq = (this.seq || 0) + 1;
     this.players.set(this.id, this._me());
     const humans = [...this.players].slice(0, MAX_CARS);
     const nAI = Math.min(this.cfg.ai, MAX_CARS - humans.length);
@@ -218,7 +226,7 @@ export class NetSession {
     // les IA devant, les joueurs ensemble derrière : à eux de remonter
     for (let i = 0; i < nAI; i++) grid.push({ cid: 'a' + i, ai: i, car: this._me().car });
     for (const [id, p] of humans) grid.push({ cid: 'p' + id, id, ...p });
-    const m = { t: 'start', cfg: this.cfg, grid };
+    const m = { t: 'start', cfg: this.cfg, grid, seq: this.seq };
     this.pending = new Set([this.id]);
     this.expected = new Set(humans.map(([id]) => id));
     this.send(m);
@@ -229,6 +237,7 @@ export class NetSession {
 
   _prepareRace(m) {
     if (!Array.isArray(m.grid)) return;
+    this.seq = m.seq | 0; const seq = this.seq;
     const g = this.game, cfg = this._cleanCfg(m.cfg || {});
     const grid = m.grid.slice(0, MAX_CARS).map((e) => ({
       cid: String(e.cid), me: e.id === this.id, ai: Number.isInteger(e.ai) ? e.ai : null,
@@ -241,7 +250,7 @@ export class NetSession {
     const fade = document.getElementById('fade');
     fade.style.opacity = 1;
     setTimeout(() => {
-      if (this.view !== 'loading') return;
+      if (this.view !== 'loading' || this.seq !== seq) return;
       g.atmosphere.setTime(cfg.time); g.atmosphere.setWeather(cfg.weather, true); g.curWeather = cfg.weather;
       g.prepareNet(grid, cfg, this.host);
       g.hud.show(true); fade.style.opacity = 0;
@@ -260,13 +269,14 @@ export class NetSession {
     clearTimeout(this.goTimer);
     if (this.view !== 'loading') return;
     this.pending = null;
-    this.send({ t: 'go' });
+    this.send({ t: 'go', seq: this.seq });
     this._go();
   }
 
   _go() {
     if (!this.game.netRace) return;
     this.view = 'race';
+    document.getElementById('fade').style.opacity = 0;
     this.game.hud.message('', 1);
     this.game.start();
   }
@@ -317,6 +327,7 @@ export class NetSession {
 
   _backToLobby() {
     this.send({ t: 'lobby' });
+    this.send({ t: 'cfg', ...this.cfg, racing: false });   // pour ceux arrivés pendant la course
     this._endRace(); this._toGarage(); this.lobby();
   }
 
